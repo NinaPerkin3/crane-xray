@@ -1,0 +1,35 @@
+name: build-push-ghcr
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download build materials
+        run: |
+          set -eu
+          curl -fsSL -o alpine-minirootfs-3.21.9-x86_64.tar.gz https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/alpine-minirootfs-3.21.9-x86_64.tar.gz
+          echo "3d5912d47e004ac77746d63ab848abd9e37164465cf1c866eb574bc526135012  alpine-minirootfs-3.21.9-x86_64.tar.gz" | sha256sum -c -
+          curl -fsSL -o Xray-linux-64.zip https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-64.zip
+          echo "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82  Xray-linux-64.zip" | sha256sum -c -
+          unzip -o -q Xray-linux-64.zip -d xray-bin
+          cp xray-bin/xray xray-bin/geoip.dat xray-bin/geosite.dat .
+          cp /etc/ssl/certs/ca-certificates.crt .
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/ninaperkin3/crane-xray:latest
